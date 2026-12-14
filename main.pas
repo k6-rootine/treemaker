@@ -369,9 +369,9 @@ begin
         { Borders cannot contain elements }
 
         if (horizontal < 2) or
-           (horizontal > MAX_HORIZONTAL - 1) or
+           (horizontal > MAX_X - 1) or
            (vertical < 2) or
-           (vertical > MAX_VERTICAL - 1) then
+           (vertical > MAX_Y - 1) then
         begin
             WriteLn(
                 'Warning: coordinate (',
@@ -523,12 +523,12 @@ begin
 
     WriteLn(
         'Drawable horizontal coordinates: 2..',
-        MAX_HORIZONTAL - 1
+        MAX_X - 1
     );
 
     WriteLn(
         'Drawable vertical coordinates:   2..',
-        MAX_VERTICAL - 1
+        MAX_Y - 1
     );
 
     WriteLn;
@@ -545,15 +545,15 @@ begin
     WriteLn;
 
 
-    for vertical := 1 to MAX_VERTICAL do
+    for vertical := 1 to MAX_Y do
     begin
-        for horizontal := 1 to MAX_HORIZONTAL do
+        for horizontal := 1 to MAX_X do
         begin
 
             { Top and bottom borders }
 
             if (vertical = 1) or
-               (vertical = MAX_VERTICAL) then
+               (vertical = MAX_Y) then
             begin
                 TextColor(Crt.White);
                 Write('-');
@@ -563,7 +563,7 @@ begin
             { Left and right borders }
 
             else if (horizontal = 1) or
-                    (horizontal = MAX_HORIZONTAL) then
+                    (horizontal = MAX_X) then
             begin
                 TextColor(Crt.White);
                 Write('|');
@@ -634,7 +634,7 @@ begin
     repeat
         Write(
             'Horizontal coordinate (2..',
-            MAX_HORIZONTAL - 1,
+            MAX_X - 1,
             '): '
         );
 
@@ -642,13 +642,13 @@ begin
             horizontal := 0;
 
     until (horizontal >= 2) and
-          (horizontal <= MAX_HORIZONTAL - 1);
+          (horizontal <= MAX_X - 1);
 
 
     repeat
         Write(
             'Vertical coordinate (2..',
-            MAX_VERTICAL - 1,
+            MAX_Y - 1,
             '): '
         );
 
@@ -656,7 +656,7 @@ begin
             vertical := 0;
 
     until (vertical >= 2) and
-          (vertical <= MAX_VERTICAL - 1);
+          (vertical <= MAX_Y - 1);
 
 
     repeat
@@ -900,25 +900,25 @@ begin
 
     WriteLn(
         'Tree dimensions: ',
-        MAX_HORIZONTAL,
+        MAX_X,
         ' horizontal x ',
-        MAX_VERTICAL,
+        MAX_Y,
         ' vertical.'
     );
 
     WriteLn(
         'Borders: horizontal 1 and ',
-        MAX_HORIZONTAL,
+        MAX_X,
         ', vertical 1 and ',
-        MAX_VERTICAL,
+        MAX_Y,
         '.'
     );
 
     WriteLn(
         'Drawable area: horizontal 2..',
-        MAX_HORIZONTAL - 1,
+        MAX_X - 1,
         ', vertical 2..',
-        MAX_VERTICAL - 1,
+        MAX_Y - 1,
         '.'
     );
 

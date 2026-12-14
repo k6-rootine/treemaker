@@ -1203,8 +1203,6 @@ function checkTreeText(tree: TTree; fileName: String): LongInt;
 var
     problems: LongInt;
     name, description, expectedName: String;
-    i: LongInt;
-    lastChar: Char;
 
     procedure report(message: String);
     begin
@@ -1241,16 +1239,6 @@ begin
         if Length(description) >= 255 then
             report('Description is 255 characters long: it was probably truncated.');
 
-        lastChar := description[Length(description)];
-        if not (lastChar in ['.', '!', '?']) then
-            report('Description does not end with ".", "!" or "?".');
-
-        for i := 1 to Length(description) do
-            if Ord(description[i]) > 127 then
-            begin
-                report('Description contains non-ASCII characters (accents may display badly).');
-                Break;
-            end;
     end;
 
     if (getNbPhases(tree) < 1) or (getNbPhases(tree) > MAX_PHASE) then

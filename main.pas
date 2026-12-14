@@ -22,6 +22,16 @@ begin
 end;
 
 
+{ Reads an integer; returns False (instead of crashing) when the input is not a number }
+function readInteger(var value: LongInt): Boolean;
+var
+    input: String;
+begin
+    ReadLn(input);
+    readInteger := TryStrToInt(Trim(input), value);
+end;
+
+
 function colorToString(color: TColor): String;
 begin
     case color of
@@ -425,7 +435,12 @@ begin
     saveTree := False;
 
     Assign(treeFile, fileName);
+    {$I-}
     Rewrite(treeFile);
+    {$I+}
+
+    if IOResult <> 0 then
+        Exit;
 
     Write(treeFile, tree);
 
@@ -452,10 +467,16 @@ begin
 
 
     Assign(treeFile, fileName);
+    {$I-}
     Reset(treeFile);
+    {$I+}
+
+    if IOResult <> 0 then
+        Exit;
 
 
-    if FileSize(treeFile) > 0 then
+    { A valid tree file contains exactly one TTree record }
+    if FileSize(treeFile) = 1 then
     begin
         Read(treeFile, tree);
         loadTree := True;
@@ -617,7 +638,8 @@ begin
             '): '
         );
 
-        ReadLn(horizontal);
+        if not readInteger(horizontal) then
+            horizontal := 0;
 
     until (horizontal >= 2) and
           (horizontal <= MAX_HORIZONTAL - 1);
@@ -630,7 +652,8 @@ begin
             '): '
         );
 
-        ReadLn(vertical);
+        if not readInteger(vertical) then
+            vertical := 0;
 
     until (vertical >= 2) and
           (vertical <= MAX_VERTICAL - 1);
@@ -916,9 +939,8 @@ begin
             '): '
         );
 
-        ReadLn(
-            phaseCount
-        );
+        if not readInteger(phaseCount) then
+            phaseCount := 0;
 
     until (phaseCount >= 1) and
           (phaseCount <= MAX_PHASE);
@@ -1171,6 +1193,243 @@ end;
 
 
 { =========================================================
+  NAME / DESCRIPTION EDITING AND CHECKING
+  ========================================================= }
+
+{ Prints the problems found in the name and description of a tree.
+  Returns the number of problems found. }
+function checkTreeText(tree: TTree; fileName: String): LongInt;
+
+var
+    problems: LongInt;
+    name, description, expectedName: String;
+    i: LongInt;
+    lastChar: Char;
+
+    procedure report(message: String);
+    begin
+        WriteLn('    [!] ', message);
+        problems := problems + 1;
+    end;
+
+begin
+    problems := 0;
+
+    name := getSpeciesName(tree);
+    description := getTreeDescription(tree);
+    expectedName := ChangeFileExt(ExtractFileName(fileName), '');
+
+    if Trim(name) = '' then
+        report('Species name is empty.')
+    else if name <> expectedName then
+        report('Species name "' + name + '" does not match file name "' +
+               ExtractFileName(fileName) + '" (Rootine loads <name>.dat).');
+
+    if name <> Trim(name) then
+        report('Species name has leading/trailing spaces.');
+
+    if Trim(description) = '' then
+        report('Description is empty.')
+    else
+    begin
+        if description <> Trim(description) then
+            report('Description has leading/trailing spaces.');
+
+        if Pos('  ', description) > 0 then
+            report('Description contains double spaces.');
+
+        if Length(description) >= 255 then
+            report('Description is 255 characters long: it was probably truncated.');
+
+        lastChar := description[Length(description)];
+        if not (lastChar in ['.', '!', '?']) then
+            report('Description does not end with ".", "!" or "?".');
+
+        for i := 1 to Length(description) do
+            if Ord(description[i]) > 127 then
+            begin
+                report('Description contains non-ASCII characters (accents may display badly).');
+                Break;
+            end;
+    end;
+
+    if (getNbPhases(tree) < 1) or (getNbPhases(tree) > MAX_PHASE) then
+        report('Invalid number of phases: ' + IntToStr(getNbPhases(tree)));
+
+    checkTreeText := problems;
+end;
+
+
+procedure editNameAndDescription();
+
+var
+    tree: TTree;
+    fileName, newFileName: String;
+    input, answer: String;
+    newName, newDescription: String;
+
+begin
+    ClrScr;
+
+    WriteLn('============================================================');
+    WriteLn('                 EDIT NAME AND DESCRIPTION');
+    WriteLn('============================================================');
+    WriteLn;
+
+    Write('Enter the .dat file name: ');
+    ReadLn(fileName);
+
+    if not loadTree(fileName, tree) then
+    begin
+        WriteLn;
+        WriteLn('Unable to load the tree file.');
+        pauseProgram;
+        Exit;
+    end;
+
+    WriteLn;
+    WriteLn('Current species name: ', getSpeciesName(tree));
+    WriteLn('Current description : ', getTreeDescription(tree));
+    WriteLn;
+    WriteLn('(Press ENTER without typing anything to keep the current value.)');
+    WriteLn;
+
+    newName := getSpeciesName(tree);
+    newDescription := getTreeDescription(tree);
+
+    Write('New species name: ');
+    ReadLn(input);
+    if Trim(input) <> '' then
+        newName := Trim(input);
+
+    Write('New description : ');
+    ReadLn(input);
+    if Trim(input) <> '' then
+        newDescription := Trim(input);
+
+    setSpeciesName(tree, newName);
+    setTreeDescription(tree, newDescription);
+
+    { Rootine finds a tree by <speciesName>.dat, so the file follows the name }
+    newFileName := ExtractFilePath(fileName) + getDataFileName(newName);
+
+    WriteLn;
+    WriteLn('Species name: ', getSpeciesName(tree));
+    WriteLn('Description : ', getTreeDescription(tree));
+    WriteLn('Saved to    : ', newFileName);
+    WriteLn;
+
+    if checkTreeText(tree, newFileName) = 0 then
+        WriteLn('    No problem detected.');
+
+    WriteLn;
+
+    repeat
+        Write('Save these changes? (Y/N): ');
+        ReadLn(answer);
+    until (Length(answer) > 0) and
+          ((UpCase(answer[1]) = 'Y') or (UpCase(answer[1]) = 'N'));
+
+    if UpCase(answer[1]) = 'N' then
+    begin
+        WriteLn('Changes discarded.');
+        pauseProgram;
+        Exit;
+    end;
+
+    if saveTree(tree, newFileName) then
+    begin
+        WriteLn('Tree saved to ', newFileName);
+
+        if newFileName <> fileName then
+        begin
+            if DeleteFile(fileName) then
+                WriteLn('Old file ', fileName, ' removed.')
+            else
+                WriteLn('Warning: could not remove old file ', fileName);
+        end;
+    end
+    else
+        WriteLn('Error: unable to save the tree.');
+
+    pauseProgram;
+end;
+
+
+procedure checkTreeFolder();
+
+var
+    folder: String;
+    searchResult: TSearchRec;
+    tree: TTree;
+    fileName: String;
+    nbFiles, nbProblems, nbBadFiles, problems: LongInt;
+
+begin
+    ClrScr;
+
+    WriteLn('============================================================');
+    WriteLn('                  CHECK TREES IN A FOLDER');
+    WriteLn('============================================================');
+    WriteLn;
+
+    Write('Folder containing the .dat files (ENTER = current folder): ');
+    ReadLn(folder);
+
+    folder := Trim(folder);
+    if folder = '' then
+        folder := '.';
+    folder := IncludeTrailingPathDelimiter(folder);
+
+    nbFiles := 0;
+    nbProblems := 0;
+    nbBadFiles := 0;
+
+    WriteLn;
+
+    if FindFirst(folder + '*.dat', faAnyFile, searchResult) = 0 then
+    begin
+        repeat
+            fileName := folder + searchResult.Name;
+            nbFiles := nbFiles + 1;
+
+            WriteLn(searchResult.Name);
+
+            if not loadTree(fileName, tree) then
+            begin
+                WriteLn('    [!] Not a valid tree file (wrong size or unreadable).');
+                nbProblems := nbProblems + 1;
+                nbBadFiles := nbBadFiles + 1;
+            end
+            else
+            begin
+                WriteLn('    Name       : ', getSpeciesName(tree));
+                WriteLn('    Phases     : ', getNbPhases(tree));
+                WriteLn('    Description: ', getTreeDescription(tree));
+
+                problems := checkTreeText(tree, fileName);
+                nbProblems := nbProblems + problems;
+
+                if problems > 0 then
+                    nbBadFiles := nbBadFiles + 1;
+            end;
+
+            WriteLn;
+        until FindNext(searchResult) <> 0;
+
+        FindClose(searchResult);
+    end;
+
+    WriteLn('------------------------------------------------------------');
+    WriteLn(nbFiles, ' file(s) checked, ', nbProblems, ' problem(s) in ',
+            nbBadFiles, ' file(s).');
+    WriteLn('Spelling is not checked automatically: read the descriptions above.');
+
+    pauseProgram;
+end;
+
+
+{ =========================================================
   MAIN MENU
   ========================================================= }
 
@@ -1210,7 +1469,15 @@ begin
         );
 
         WriteLn(
-            '3. Exit'
+            '3. Edit the name / description of a tree file'
+        );
+
+        WriteLn(
+            '4. Check all trees in a folder'
+        );
+
+        WriteLn(
+            '5. Exit'
         );
 
         WriteLn;
@@ -1241,6 +1508,18 @@ begin
 
             '3':
             begin
+                editNameAndDescription();
+            end;
+
+
+            '4':
+            begin
+                checkTreeFolder();
+            end;
+
+
+            '5':
+            begin
                 ClrScr;
 
                 WriteLn(
@@ -1261,7 +1540,7 @@ begin
 
         end;
 
-    until choice = '3';
+    until choice = '5';
 
 end;
 
